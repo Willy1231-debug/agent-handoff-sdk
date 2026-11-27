@@ -1,0 +1,22 @@
+{
+  "project": "example-app",
+  "agent": "Claude Code",
+  "goal": "Add user sign-in to the example app",
+  "summary": "The login form is implemented, but the server callback has not been wired up.",
+  "decisions": [
+    "Use the existing session cookie helper in src/auth/session.ts"
+  ],
+  "nextSteps": [
+    "Wire the callback route to the session helper",
+    "Run the auth integration test"
+  ],
+  "openQuestions": [
+    "Should expired sessions redirect to /login or show an inline message?"
+  ],
+  "artifacts": [
+    {
+      "uri": "src/auth/session.ts",
+      "note": "Existing cookie helper to inspect before changing the callback"
+    }
+  ]
+}
