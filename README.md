@@ -1,4 +1,4 @@
-# Agent Handoff
+# Agent Handoff SDK
 
 A local bridge for Claude Code, Codex, and OpenCode. Each agent can save a checkpoint with the goal, decisions, files, verified work, and next steps. The next agent opens it through a tool call and can continue the task.
 
@@ -44,7 +44,7 @@ Start OpenCode in that directory. Ask it to **“save a handoff for the next age
 
 ## Try the local store without signing in
 
-From a source checkout, `pnpm pack` builds a local package archive. A project can install that archive with `npm install /path/to/agent-handoff-0.1.0.tgz`. The installed package exposes the `agent-handoff` command and the `agent-handoff` JavaScript import.
+From a source checkout, `pnpm pack` builds a local package archive. A project can install that archive with `npm install /path/to/agent-handoff-sdk-0.1.0.tgz`. The installed package exposes the `agent-handoff` command and the `agent-handoff-sdk` JavaScript import. Run `npm exec -- agent-handoff --help` from the project where it is installed.
 
 ```sh
 node src/cli.js publish examples/checkpoint.json
@@ -58,7 +58,7 @@ The default store is `./.agent-handoff`. Set another location with `--dir <path>
 ## SDK
 
 ```js
-import { HandoffStore, formatHandoff } from './src/index.js';
+import { HandoffStore, formatHandoff } from 'agent-handoff-sdk';
 
 const store = new HandoffStore('./.agent-handoff');
 

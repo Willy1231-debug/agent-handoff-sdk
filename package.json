@@ -1,5 +1,5 @@
 {
-  "name": "agent-handoff",
+  "name": "agent-handoff-sdk",
   "version": "0.1.0",
   "description": "A provider-neutral SDK for passing explicit context between AI agents",
   "private": true,
