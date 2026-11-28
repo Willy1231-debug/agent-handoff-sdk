@@ -4,16 +4,17 @@ A local bridge for Claude Code, Codex, and OpenCode. Each agent can save a check
 
 ## Switch agents
 
-Use Node.js 20+ and sign in to both agent clients. From your coding project's directory, run `start` using the path to this project's launcher:
+Use Node.js 22 or later and sign in to both agent clients. From your coding project's directory, install the SDK and start the outgoing agent:
 
 ```sh
-node "/path/to/Agent Handoff/src/cli.js" start claude
+npm install agent-handoff-sdk@0.2.0
+npx agent-handoff start claude
 ```
 
 Work in Claude Code as usual. When you're ready to switch, ask **“Save a handoff for the next agent.”** Wait for it to report that the checkpoint was saved. Back in the same directory, run:
 
 ```sh
-node "/path/to/Agent Handoff/src/cli.js" resume codex
+npx agent-handoff resume codex
 ```
 
 Codex opens, loads the checkpoint itself, and continues. To go back, ask Codex to save a handoff and run `resume claude`. You can also use `start codex` to begin a task in Codex. Approve the MCP tool if the client asks.
@@ -24,7 +25,7 @@ The bridge is free to run. It has no dependencies, separate API key, or hosted s
 
 ## Use OpenCode
 
-In OpenCode v2, add this entry to the project’s `opencode.json` or merge it into the existing `mcp.servers` configuration. Replace the first two command entries with your absolute paths to Node and the Agent Handoff MCP script. Match the project ID and store directory you use with Codex.
+Install the SDK in the workspace, then add this entry to the project’s `opencode.json` or merge it into the existing `mcp.servers` configuration. Match the project ID and store directory you use with the other client.
 
 ```json
 {
@@ -32,7 +33,7 @@ In OpenCode v2, add this entry to the project’s `opencode.json` or merge it in
     "servers": {
       "agent_handoff": {
         "type": "local",
-        "command": ["/path/to/node", "/path/to/Agent Handoff/src/mcp.js", "--dir", ".agent-handoff", "--project", "workspace", "--agent", "OpenCode"],
+        "command": ["node", "./node_modules/agent-handoff-sdk/src/mcp.js", "--dir", ".agent-handoff", "--project", "workspace", "--agent", "OpenCode"],
         "codemode": false
       }
     }
@@ -44,7 +45,7 @@ Start OpenCode in that directory. Ask it to **“save a handoff for the next age
 
 ## Try the local store without signing in
 
-From a source checkout, `pnpm pack` builds a local package archive. A project can install that archive with `npm install /path/to/agent-handoff-sdk-0.1.0.tgz`. The installed package exposes the `agent-handoff` command and the `agent-handoff-sdk` JavaScript import. Run `npm exec -- agent-handoff --help` from the project where it is installed.
+From a source checkout, `npm pack` builds a local package archive. A project can install that archive with `npm install /path/to/agent-handoff-sdk-0.2.0.tgz`. The installed package exposes the `agent-handoff` command and the `agent-handoff-sdk` JavaScript import. Run `npm exec -- agent-handoff --help` from the project where it is installed.
 
 ```sh
 node src/cli.js publish examples/checkpoint.json
@@ -79,6 +80,8 @@ if (checkpoint) {
 }
 ```
 
-Each publication creates an immutable JSON file. `latest(project)` returns the most recently published checkpoint, and `history(project)` returns all checkpoints. Agents can also read the JSON files directly, so the format does not depend on this SDK.
+Each publication creates an immutable JSON file. `latest(project)` returns the newest valid checkpoint, ordered by timestamp and then checkpoint ID. It falls back to an older valid snapshot when necessary and reports an error if all saved snapshots are unreadable. `history(project)` lists checkpoints oldest first and reports unreadable files. Agents can also inspect the JSON files directly in `.agent-handoff/<project>/checkpoints/`.
 
-The checkpoint format is versioned (`schemaVersion: 1`). Each save records a full snapshot. If agents publish competing snapshots, inspect `history()` for both.
+The checkpoint format is versioned (`schemaVersion: 1`). Each save records a full snapshot. If agents publish competing snapshots, inspect `history()` for both. Existing 0.1.0 snapshots carry over when you install 0.2.0. Upgrade both clients together because the preview launcher uses a separate pointer to find the latest save.
+
+Report bugs in [GitHub Issues](https://github.com/Willy1231-debug/SDK-for-agent-handoff-context/issues). The SDK is [MIT licensed](LICENSE).

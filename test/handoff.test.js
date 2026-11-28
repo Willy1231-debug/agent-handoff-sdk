@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -24,15 +24,70 @@ test('publishes checkpoints and reads the latest and full history', async (t) =>
   assert.deepEqual(await store.history('sample'), []);
 
   const first = await store.publish(input);
+  // Checkpoints can share a millisecond; compare the latest result to the on-disk order.
   const second = await store.publish({ ...input, agent: 'GPT', summary: 'Callback is complete.' });
   assert.equal(first.schemaVersion, 1);
   assert.notEqual(first.id, second.id);
-  assert.deepEqual(await store.latest('sample'), second);
-  assert.deepEqual(new Set((await store.history('sample')).map(({ id }) => id)), new Set([first.id, second.id]));
+  const history = await store.history('sample');
+  assert.deepEqual(await store.latest('sample'), history.at(-1));
+  assert.deepEqual(new Set(history.map(({ id }) => id)), new Set([first.id, second.id]));
   assert.match(formatHandoff(second), /Callback is complete/);
   assert.match(formatHandoff(second), /src\/auth\/session\.ts/);
-  const pointer = JSON.parse(await readFile(join(directory, 'sample', 'latest.json'), 'utf8'));
-  assert.match(pointer.filename, /\.json$/);
+});
+
+test('reads legacy snapshots without relying on a stale, corrupt, or missing pointer', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-handoff-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const store = new HandoffStore(directory);
+  const snapshots = join(directory, 'sample', 'checkpoints');
+  const pointer = join(directory, 'sample', 'latest.json');
+  const older = await store.publish(input);
+  const newer = {
+    ...older,
+    id: '654ad688-abd9-4e47-8f5d-dd08f3ba7816',
+    createdAt: new Date(Date.parse(older.createdAt) + 1).toISOString(),
+    summary: 'Saved by the private preview.',
+  };
+  const [olderName] = await readdir(snapshots);
+  const newerName = `${newer.createdAt.replace(/[-:.]/g, '')}-${newer.id}.json`;
+  await writeFile(join(snapshots, newerName), JSON.stringify(newer));
+  await writeFile(pointer, JSON.stringify({ filename: olderName }));
+  assert.deepEqual(await store.latest('sample'), newer);
+  await writeFile(pointer, '{interrupted');
+  assert.deepEqual(await store.latest('sample'), newer);
+  await rm(pointer);
+  assert.deepEqual(await store.latest('sample'), newer);
+});
+
+test('ignores unfinished writes and recovers from invalid finalized snapshots', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-handoff-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const store = new HandoffStore(directory);
+  const snapshots = join(directory, 'sample', 'checkpoints');
+  const older = await store.publish(input);
+  const newerName = '20990101T000000000Z-654ad688-abd9-4e47-8f5d-dd08f3ba7816.json';
+  await writeFile(join(snapshots, `${newerName}.interrupted.tmp`), '{');
+  assert.deepEqual(await store.latest('sample'), older);
+  assert.deepEqual(await store.history('sample'), [older]);
+  for (const data of ['{', JSON.stringify({ ...older, schemaVersion: 2 }), JSON.stringify(null)]) {
+    await writeFile(join(snapshots, newerName), data);
+    assert.deepEqual(await store.latest('sample'), older);
+  }
+  const [olderName] = (await readdir(snapshots)).sort();
+  await rm(join(snapshots, olderName));
+  await assert.rejects(store.latest('sample'), /No readable checkpoints for sample/);
+});
+
+test('keeps concurrent saves and resolves timestamp ties by checkpoint ID', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-handoff-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const stores = [new HandoffStore(directory), new HandoffStore(directory)];
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-11-27T00:00:00Z') });
+  const saved = await Promise.all(Array.from({ length: 24 }, (_, i) =>
+    stores[i % 2].publish({ ...input, summary: `Checkpoint ${i}` })));
+  const expectedIds = saved.map(({ id }) => id).sort();
+  assert.deepEqual((await stores[0].history('sample')).map(({ id }) => id), expectedIds);
+  assert.equal((await stores[1].latest('sample')).id, expectedIds.at(-1));
 });
 
 test('rejects malformed input and unsafe project IDs', async (t) => {

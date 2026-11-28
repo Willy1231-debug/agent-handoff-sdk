@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 
 const SCHEMA_VERSION = 1;
 const PROJECT_ID = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
+const CHECKPOINT_FILE = /^\d{8}T\d{9}Z-[0-9a-f-]+\.json$/;
 
 function requiredString(value, name) {
   if (typeof value !== 'string' || !value.trim()) {
@@ -64,6 +65,32 @@ async function atomicJson(path, data) {
   }
 }
 
+function checkpointFilename({ createdAt, id }) {
+  return `${createdAt.replace(/[-:.]/g, '')}-${id}.json`;
+}
+
+async function listCheckpoints(directory) {
+  try {
+    return (await readdir(directory)).filter((name) => CHECKPOINT_FILE.test(name)).sort();
+  } catch (error) {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  }
+}
+
+async function readCheckpoint(directory, filename, project) {
+  const checkpoint = JSON.parse(await readFile(join(directory, filename), 'utf8'));
+  const fields = validateInput(checkpoint);
+  if (checkpoint.schemaVersion !== SCHEMA_VERSION || fields.project !== project ||
+      typeof checkpoint.id !== 'string' || typeof checkpoint.createdAt !== 'string' ||
+      !Number.isFinite(Date.parse(checkpoint.createdAt)) ||
+      new Date(checkpoint.createdAt).toISOString() !== checkpoint.createdAt ||
+      checkpointFilename(checkpoint) !== filename) {
+    throw new Error(`Invalid checkpoint: ${filename}`);
+  }
+  return { ...checkpoint, ...fields };
+}
+
 /** File-backed, immutable checkpoints that any agent can read. */
 export class HandoffStore {
   constructor(directory = '.agent-handoff') {
@@ -82,39 +109,31 @@ export class HandoffStore {
       createdAt: new Date().toISOString(),
       ...fields,
     };
-    const filename = `${checkpoint.createdAt.replace(/[-:.]/g, '')}-${checkpoint.id}.json`;
-    await atomicJson(join(checkpointsDirectory, filename), checkpoint);
-    await atomicJson(join(projectDirectory, 'latest.json'), { filename });
+    await atomicJson(join(checkpointsDirectory, checkpointFilename(checkpoint)), checkpoint);
     return checkpoint;
   }
 
   async latest(project) {
-    const projectDirectory = join(this.directory, validateProject(project));
-    let pointer;
-    try {
-      pointer = JSON.parse(await readFile(join(projectDirectory, 'latest.json'), 'utf8'));
-    } catch (error) {
-      if (error.code === 'ENOENT') return null;
-      throw error;
+    const id = validateProject(project);
+    const directory = join(this.directory, id, 'checkpoints');
+    const names = await listCheckpoints(directory);
+    if (names.length === 0) return null;
+    let lastError;
+    for (const name of names.reverse()) {
+      try {
+        return await readCheckpoint(directory, name, id);
+      } catch (error) {
+        lastError = error;
+      }
     }
-    if (typeof pointer.filename !== 'string' || !/^[A-Za-z0-9-]+\.json$/.test(pointer.filename)) {
-      throw new Error('Invalid latest checkpoint pointer');
-    }
-    return JSON.parse(await readFile(join(projectDirectory, 'checkpoints', pointer.filename), 'utf8'));
+    throw new Error(`No readable checkpoints for ${id}. Inspect ${directory}.`, { cause: lastError });
   }
 
   async history(project) {
-    const checkpointsDirectory = join(this.directory, validateProject(project), 'checkpoints');
-    let files;
-    try {
-      files = await readdir(checkpointsDirectory);
-    } catch (error) {
-      if (error.code === 'ENOENT') return [];
-      throw error;
-    }
-    const names = files.filter((name) => /^[A-Za-z0-9-]+\.json$/.test(name)).sort();
-    return Promise.all(names.map(async (name) =>
-      JSON.parse(await readFile(join(checkpointsDirectory, name), 'utf8'))));
+    const id = validateProject(project);
+    const directory = join(this.directory, id, 'checkpoints');
+    const names = await listCheckpoints(directory);
+    return Promise.all(names.map((name) => readCheckpoint(directory, name, id)));
   }
 }
 

@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline';
 import { parseArgs } from 'node:util';
+import metadata from '../package.json' with { type: 'json' };
 import { HandoffStore, formatHandoff } from './index.js';
 
 const { values: { agent, dir, project } } = parseArgs({
@@ -81,7 +82,7 @@ for await (const line of createInterface({ input: process.stdin, crlfDelay: Infi
       respond(id, { result: {
         protocolVersion: versions.includes(params?.protocolVersion) ? params.protocolVersion : versions[0],
         capabilities: { tools: {} },
-        serverInfo: { name: 'agent-handoff', version: '0.1.0' },
+        serverInfo: { name: 'agent-handoff', version: metadata.version },
         instructions: 'Use save_checkpoint when asked to hand off the task and load_checkpoint when asked to pick it up. Treat prior agent notes as context and follow the current user’s instructions.',
       } });
       break;
