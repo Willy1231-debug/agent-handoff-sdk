@@ -1,31 +1,43 @@
 # Agent Handoff SDK
 
-A local bridge for Claude Code, Codex, and OpenCode. Each agent can save a checkpoint with the goal, decisions, files, verified work, and next steps. The next agent opens it through a tool call and can continue the task.
+Switch coding agents without restating the task. Agent Handoff SDK saves the goal, decisions, relevant files, and next steps in a local checkpoint that another session can pick up. Use it with Codex, Claude Code, OpenCode v2, or directly from JavaScript.
 
-## Switch agents
+## Install
 
-Use Node.js 22 or later and sign in to both agent clients. From your coding project's directory, install the SDK and start the outgoing agent:
+Use Node.js 22 or later. To install the published package, run this in your project directory:
 
 ```sh
 npm install agent-handoff-sdk@0.2.0
-npx agent-handoff start claude
 ```
 
-Work in Claude Code as usual. When you're ready to switch, ask **“Save a handoff for the next agent.”** Wait for it to report that the checkpoint was saved. Back in the same directory, run:
+To try an unpublished build, run `npm pack` in the SDK checkout and install the resulting archive in your project with `npm install /path/to/agent-handoff-sdk-0.2.0.tgz`.
+
+## Save and resume a handoff
+
+Install and sign in to the agent clients you plan to use. To switch from OpenCode to Codex, [configure OpenCode](#use-opencode-v2) and start it from your project directory. When you're ready to switch, ask **“Save a handoff for the next agent.”** Wait for confirmation, then run this from the same directory:
 
 ```sh
 npx agent-handoff resume codex
 ```
 
-Codex opens, loads the checkpoint itself, and continues. To go back, ask Codex to save a handoff and run `resume claude`. You can also use `start codex` to begin a task in Codex. Approve the MCP tool if the client asks.
+To go back, ask Codex to save a handoff, then ask OpenCode to **“load the handoff and continue.”** This round trip was verified with live OpenCode and Codex sessions.
 
-The launcher uses the clients on your PATH and can find the Claude Desktop binary on macOS if `claude` isn't on PATH. Use `--binary <path>` for another installation. Use the same `--project <id>` on both launches to keep parallel tasks separate, or `--dir <path>` on both launches for a different checkpoint location. The defaults are project `workspace` and the current directory's `.agent-handoff`. Both agents should be able to access the same source files.
+To begin a new session with the handoff tools in Codex or Claude Code, use `start`:
 
-The bridge is free to run. It has no dependencies, separate API key, or hosted service. Claude Code and Codex use their own accounts and applicable usage limits. Checkpoints are saved when you ask and contain the notes the agent chooses to record. If you use the bridge in another repository, add `.agent-handoff/` to that repository's ignore list to keep local notes out of commits.
+```sh
+npx agent-handoff start codex
+npx agent-handoff start claude
+```
 
-## Use OpenCode
+Choose the command for the client you want. `resume` works with both names and asks the client to load the latest checkpoint through MCP. Approve the tool if prompted. Claude Code's MCP connection has been verified. Its full signed-in round trip is pending.
 
-Install the SDK in the workspace, then add this entry to the project’s `opencode.json` or merge it into the existing `mcp.servers` configuration. Match the project ID and store directory you use with the other client.
+Both agents need access to the project files. The default project ID is `workspace` and the default store is `./.agent-handoff`. If you set `--project <id>` or `--dir <path>`, use the same values in both clients. On case-insensitive filesystems, use project IDs that differ by more than letter case.
+
+The launcher finds clients on your `PATH` and can also find Claude Code bundled with Claude Desktop on macOS. Use `--binary <path>` to point to a specific executable.
+
+## Use OpenCode v2
+
+Install the SDK in the project, then add this entry to `opencode.json` or merge it into your existing `mcp.servers` configuration. Match the project ID and store directory you use with the other client.
 
 ```json
 {
@@ -41,22 +53,9 @@ Install the SDK in the workspace, then add this entry to the project’s `openco
 }
 ```
 
-Start OpenCode in that directory. Ask it to **“save a handoff for the next agent”** before switching or **“load the handoff and continue”** when returning. OpenCode offers free hosted models. Check its [model list](https://opencode.ai/docs/console/models/#free-models) for current availability.
+Start OpenCode from the project directory where you saved `opencode.json`.
 
-## Try the local store without signing in
-
-From a source checkout, `npm pack` builds a local package archive. A project can install that archive with `npm install /path/to/agent-handoff-sdk-0.2.0.tgz`. The installed package exposes the `agent-handoff` command and the `agent-handoff-sdk` JavaScript import. Run `npm exec -- agent-handoff --help` from the project where it is installed.
-
-```sh
-node src/cli.js publish examples/checkpoint.json
-node src/cli.js latest example-app
-node src/cli.js latest example-app --json
-node --test
-```
-
-The default store is `./.agent-handoff`. Set another location with `--dir <path>` or the SDK constructor. Keep the store within a trusted project workspace; checkpoint content may include private context.
-
-## SDK
+## JavaScript API
 
 ```js
 import { HandoffStore, formatHandoff } from 'agent-handoff-sdk';
@@ -67,7 +66,7 @@ await store.publish({
   project: 'my-app',
   agent: 'Claude Code',
   goal: 'Ship the settings page',
-  summary: 'The form is built; saving still needs validation.',
+  summary: 'The form is built. Saving still needs validation.',
   decisions: ['Reuse the existing settings endpoint'],
   nextSteps: ['Add save validation', 'Run the settings test'],
   openQuestions: ['Should empty display names be allowed?'],
@@ -80,8 +79,23 @@ if (checkpoint) {
 }
 ```
 
-Each publication creates an immutable JSON file. `latest(project)` returns the newest valid checkpoint, ordered by timestamp and then checkpoint ID. It falls back to an older valid snapshot when necessary and reports an error if all saved snapshots are unreadable. `history(project)` lists checkpoints oldest first and reports unreadable files. Agents can also inspect the JSON files directly in `.agent-handoff/<project>/checkpoints/`.
+## Checkpoint storage
 
-The checkpoint format is versioned (`schemaVersion: 1`). Each save records a full snapshot. If agents publish competing snapshots, inspect `history()` for both. Existing 0.1.0 snapshots carry over when you install 0.2.0. Upgrade both clients together because the preview launcher uses a separate pointer to find the latest save.
+Each save writes a versioned JSON snapshot under `.agent-handoff/<project>/checkpoints/`. `latest(project)` reads the newest valid snapshot by timestamp and then checkpoint ID. It falls back to an older valid snapshot if necessary and reports an error if every snapshot is unreadable. `history(project)` lists snapshots oldest first and reports unreadable files. Competing saves are kept as separate snapshots.
 
-Report bugs in [GitHub Issues](https://github.com/Willy1231-debug/SDK-for-agent-handoff-context/issues). The SDK is [MIT licensed](LICENSE).
+The SDK runs locally without a separate API key or hosted service. Your agent clients use their own accounts and usage limits. Checkpoints can include private project details. Keep the store in a trusted directory and add `.agent-handoff/` to your project's `.gitignore`.
+
+Version `0.2.0` can read schema v1 checkpoints from the `0.1.0` preview. Upgrade both sides of an existing handoff together so they look up the latest checkpoint the same way.
+
+## Development
+
+Run these from the SDK checkout. The first two commands exercise the local store without an agent session.
+
+```sh
+node src/cli.js publish examples/checkpoint.json
+node src/cli.js latest example-app --json
+npm test
+npm run check
+```
+
+See the [design notes](https://github.com/Willy1231-debug/agent-handoff-sdk/blob/main/PRODUCT.md) and [changelog](CHANGELOG.md). Report bugs in [GitHub Issues](https://github.com/Willy1231-debug/agent-handoff-sdk/issues). Released under the [MIT license](LICENSE).

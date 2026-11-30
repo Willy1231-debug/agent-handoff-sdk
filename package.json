@@ -6,10 +6,10 @@
   "files": ["src", "examples", "CHANGELOG.md"],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Willy1231-debug/SDK-for-agent-handoff-context.git"
+    "url": "git+https://github.com/Willy1231-debug/agent-handoff-sdk.git"
   },
   "bugs": {
-    "url": "https://github.com/Willy1231-debug/SDK-for-agent-handoff-context/issues"
+    "url": "https://github.com/Willy1231-debug/agent-handoff-sdk/issues"
   },
   "exports": {
     ".": {
