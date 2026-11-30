@@ -4,10 +4,10 @@ Switch coding agents without restating the task. Agent Handoff SDK saves the goa
 
 ## Install
 
-Use Node.js 22 or later. To install the published package, run this in your project directory:
+Use Node.js 22 or later. Install the tagged release from GitHub in your project directory:
 
 ```sh
-npm install agent-handoff-sdk@0.2.0
+npm install git+https://github.com/Willy1231-debug/agent-handoff-sdk.git#v0.2.0
 ```
 
 To try an unpublished build, run `npm pack` in the SDK checkout and install the resulting archive in your project with `npm install /path/to/agent-handoff-sdk-0.2.0.tgz`.
