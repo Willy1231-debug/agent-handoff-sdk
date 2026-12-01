@@ -16,7 +16,7 @@ function requiredString(value, name) {
 function stringList(value, name) {
   if (value === undefined) return [];
   if (!Array.isArray(value)) throw new TypeError(`${name} must be an array`);
-  return value.map((item, index) => requiredString(item, `${name}[${index}]`));
+  return Array.from(value, (item, index) => requiredString(item, `${name}[${index}]`));
 }
 
 function validateProject(project) {
@@ -51,7 +51,7 @@ function validateInput(input) {
     decisions: stringList(input.decisions, 'decisions'),
     nextSteps: stringList(input.nextSteps, 'nextSteps'),
     openQuestions: stringList(input.openQuestions, 'openQuestions'),
-    artifacts: artifacts.map(validateArtifact),
+    artifacts: Array.from(artifacts, validateArtifact),
   };
 }
 
@@ -133,7 +133,15 @@ export class HandoffStore {
     const id = validateProject(project);
     const directory = join(this.directory, id, 'checkpoints');
     const names = await listCheckpoints(directory);
-    return Promise.all(names.map((name) => readCheckpoint(directory, name, id)));
+    const checkpoints = [];
+    for (const name of names) {
+      try {
+        checkpoints.push(await readCheckpoint(directory, name, id));
+      } catch (error) {
+        throw new Error(`Cannot read checkpoint ${name}: ${error.message}`, { cause: error });
+      }
+    }
+    return checkpoints;
   }
 }
 

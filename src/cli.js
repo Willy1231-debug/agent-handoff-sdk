@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { readFile } from 'node:fs/promises';
+import { parseArgs } from 'node:util';
 import { HandoffStore, formatHandoff } from './index.js';
 import { launch } from './launch.js';
 
@@ -29,14 +30,13 @@ async function main(args) {
     return;
   }
 
-  const dirIndex = options.indexOf('--dir');
-  if (dirIndex >= 0 && !options[dirIndex + 1]) throw new Error('--dir requires a path');
-  const directory = dirIndex >= 0 ? options[dirIndex + 1] : undefined;
-  const remaining = options.filter((_, index) => dirIndex < 0 || (index !== dirIndex && index !== dirIndex + 1));
-  if (remaining.some((option) => option !== '--json') || (command !== 'latest' && remaining.length)) {
-    throw new Error(`Unknown option.\n${usage()}`);
+  const flags = { dir: { type: 'string', multiple: true } };
+  if (command === 'latest') flags.json = { type: 'boolean' };
+  const { values } = parseArgs({ args: options, options: flags });
+  if (values.dir && (values.dir.length !== 1 || !values.dir[0])) {
+    throw new Error('--dir requires exactly one path');
   }
-  const store = new HandoffStore(directory);
+  const store = new HandoffStore(values.dir?.[0]);
 
   if (command === 'publish') {
     const input = JSON.parse(await readFile(target, 'utf8'));
@@ -45,7 +45,7 @@ async function main(args) {
   } else if (command === 'latest') {
     const checkpoint = await store.latest(target);
     if (!checkpoint) throw new Error(`No checkpoint found for ${target}`);
-    process.stdout.write(`${remaining.includes('--json') ? JSON.stringify(checkpoint, null, 2) : formatHandoff(checkpoint)}\n`);
+    process.stdout.write(`${values.json ? JSON.stringify(checkpoint, null, 2) : formatHandoff(checkpoint)}\n`);
   } else if (command === 'history') {
     const checkpoints = await store.history(target);
     process.stdout.write(`${JSON.stringify(checkpoints, null, 2)}\n`);

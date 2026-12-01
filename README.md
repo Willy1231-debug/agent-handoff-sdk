@@ -7,10 +7,10 @@ Switch coding agents without restating the task. Agent Handoff SDK saves the goa
 Use Node.js 22 or later. Install the tagged release from GitHub in your project directory:
 
 ```sh
-npm install git+https://github.com/Willy1231-debug/agent-handoff-sdk.git#v0.2.0
+npm install git+https://github.com/Willy1231-debug/agent-handoff-sdk.git#v0.2.1
 ```
 
-To try an unpublished build, run `npm pack` in the SDK checkout and install the resulting archive in your project with `npm install /path/to/agent-handoff-sdk-0.2.0.tgz`.
+To try an unpublished build, run `npm pack` in the SDK checkout and install the resulting archive in your project with `npm install /path/to/agent-handoff-sdk-0.2.1.tgz`.
 
 ## Save and resume a handoff
 
@@ -85,7 +85,7 @@ Each save writes a versioned JSON snapshot under `.agent-handoff/<project>/check
 
 The SDK runs locally without a separate API key or hosted service. Your agent clients use their own accounts and usage limits. Checkpoints can include private project details. Keep the store in a trusted directory and add `.agent-handoff/` to your project's `.gitignore`.
 
-Version `0.2.0` can read schema v1 checkpoints from the `0.1.0` preview. Upgrade both sides of an existing handoff together so they look up the latest checkpoint the same way.
+Version `0.2.1` reads schema v1 checkpoints from `0.2.0` and the `0.1.0` preview. Upgrade both sides of an existing handoff together so they look up the latest checkpoint the same way.
 
 ## Development
 

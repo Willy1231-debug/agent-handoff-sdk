@@ -72,6 +72,7 @@ test('ignores unfinished writes and recovers from invalid finalized snapshots', 
   for (const data of ['{', JSON.stringify({ ...older, schemaVersion: 2 }), JSON.stringify(null)]) {
     await writeFile(join(snapshots, newerName), data);
     assert.deepEqual(await store.latest('sample'), older);
+    await assert.rejects(store.history('sample'), (error) => error.message.includes(newerName));
   }
   const [olderName] = (await readdir(snapshots)).sort();
   await rm(join(snapshots, olderName));
@@ -98,4 +99,19 @@ test('rejects malformed input and unsafe project IDs', async (t) => {
   await assert.rejects(store.publish({ ...input, summary: '' }), /summary must be a nonempty string/);
   await assert.rejects(store.publish({ ...input, artifacts: [{ uri: 'x' }] }), /artifacts\[0\]\.note/);
   assert.throws(() => formatHandoff({ ...input, schemaVersion: 2 }), /version 1/);
+});
+
+test('rejects sparse lists before saving and keeps the last readable checkpoint', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'agent-handoff-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const store = new HandoffStore(directory);
+  const original = await store.publish(input);
+  for (const field of ['decisions', 'nextSteps', 'openQuestions', 'artifacts']) {
+    await assert.rejects(store.publish({ ...input, [field]: Array(1) }), {
+      name: 'TypeError',
+      message: new RegExp(field + '\\[0\\]'),
+    });
+  }
+  assert.deepEqual(await store.latest('sample'), original);
+  assert.deepEqual(await store.history('sample'), [original]);
 });

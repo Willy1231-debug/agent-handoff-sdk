@@ -1,6 +1,6 @@
 {
   "name": "agent-handoff-sdk",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A provider-neutral SDK for passing explicit context between AI agents",
   "type": "module",
   "files": ["src", "examples", "CHANGELOG.md"],

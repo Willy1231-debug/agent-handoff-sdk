@@ -50,6 +50,7 @@ export async function launch(mode, client, args) {
       binary: { type: 'string' },
     },
   });
+  if (!values.dir) throw new Error('--dir requires a path');
   if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(values.project)) {
     throw new Error('--project must be a simple ID');
   }
